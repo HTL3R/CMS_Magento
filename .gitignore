@@ -1,0 +1,10 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Magento-Quellcode + Composer-Keys (niemals committen!)
+/src/*
+!/src/.gitkeep

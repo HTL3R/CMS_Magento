@@ -1,0 +1,86 @@
+name: magento
+
+services:
+  app:
+    image: markoshust/magento-nginx:1.24-0
+    restart: unless-stopped
+    depends_on:
+      - phpfpm
+    ports:
+      - "${HTTP_PORT}:8000"
+    volumes: &appvolumes
+      - ./src:/var/www/html:cached
+
+  phpfpm:
+    image: markoshust/magento-php:${PHP_TAG}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MAGENTO_RUN_MODE: developer
+      PHP_MEMORY_LIMIT: 4G
+      COMPOSER_MEMORY_LIMIT: -1
+      PHP_IDE_CONFIG: serverName=magento
+      XDEBUG_CONFIG: client_host=host.docker.internal
+    volumes: *appvolumes
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    command: --max_allowed_packet=128M --optimizer_use_condition_selectivity=1 --optimizer_switch="rowid_filter=off"
+    environment:
+      MARIADB_DATABASE: ${DB_NAME}
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    ports:
+      - "${DB_PORT}:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  opensearch:
+    image: markoshust/magento-opensearch:${OPENSEARCH_TAG}
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      "OPENSEARCH_JAVA_OPTS": "-Xms512m -Xmx512m"
+      bootstrap.memory_lock: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+
+  redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    ports:
+      - "${RABBITMQ_UI_PORT}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${MAIL_PORT}:8025"
+
+volumes:
+  db-data:
+  opensearch-data:
+  rabbitmq-data:

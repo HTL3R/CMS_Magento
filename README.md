@@ -1,8 +1,11 @@
-# Magento Open Source 2.4
+# Magento Open Source 2.4.9
+
+Versions (per the Adobe 2.4.9 system requirements): PHP 8.5, nginx 1.30, MariaDB 12.3.4 LTS,
+OpenSearch 3, Valkey 9.2.2 (replaces Redis), RabbitMQ 4.3.9, Mailpit 1.35.1
 
 Adobe publishes no ready-to-run Magento image (the source is behind authenticated
 Composer repos), so this stack provides the runtime — nginx, PHP-FPM, MariaDB,
-OpenSearch, Redis, RabbitMQ, Mailpit — and installs Magento into `./src`.
+OpenSearch, Valkey, RabbitMQ, Mailpit — and installs Magento into `./src`.
 
 The PHP/nginx images are the widely used
 [markshust/docker-magento](https://github.com/markshust/docker-magento) ones,
@@ -29,7 +32,7 @@ Create access keys at <https://commercemarketplace.adobe.com/customer/account/>
 
     ./install.sh
 
-Downloads Magento, runs `setup:install` wired to OpenSearch/Redis/RabbitMQ, and
+Downloads Magento, runs `setup:install` wired to OpenSearch/Valkey/RabbitMQ, and
 switches to developer mode. Expect 15-30 minutes on first run.
 
 - Storefront: http://localhost:8086

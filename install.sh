@@ -11,16 +11,19 @@ if [ ! -f src/auth.json ]; then
 fi
 
 echo ">> Starting services..."
-docker compose up -d db opensearch redis rabbitmq mailpit
+docker compose up -d db opensearch valkey rabbitmq mailpit
 
 run() { docker compose run --rm -w /var/www/html phpfpm "$@"; }
 
 if [ ! -f src/composer.json ]; then
   echo ">> Downloading Magento ${MAGENTO_VERSION} (this takes a while)..."
-  run composer create-project --no-install \
+  # One container for both steps (--rm discards /tmp); create-project ignores ./auth.json
+  run bash -c 'COMPOSER_AUTH="$(cat auth.json)" composer create-project --no-install \
     --repository-url=https://repo.magento.com/ \
-    magento/project-community-edition="${MAGENTO_VERSION}" /tmp/magento
-  run bash -c 'cp -a /tmp/magento/. /var/www/html/ && rm -rf /tmp/magento'
+    magento/project-community-edition="$1" /tmp/magento \
+    && cp -a /tmp/magento/. /var/www/html/' _ "${MAGENTO_VERSION}"
+  # Magento 2.4.9 requires predis 2.x, which has no release without these two advisories
+  run composer config --json policy.advisories.ignore-id '["PKSA-b567-hr8h-6y87","PKSA-f9j7-4qg7-xnh7"]'
   run composer install
 fi
 
@@ -33,9 +36,9 @@ run bin/magento setup:install \
   --language=en_US --currency=EUR --timezone=Europe/Vienna \
   --use-rewrites=1 \
   --search-engine=opensearch --opensearch-host=opensearch --opensearch-port=9200 \
-  --cache-backend=redis --cache-backend-redis-server=redis --cache-backend-redis-db=0 \
-  --page-cache=redis --page-cache-redis-server=redis --page-cache-redis-db=1 \
-  --session-save=redis --session-save-redis-host=redis --session-save-redis-log-level=4 --session-save-redis-db=2 \
+  --cache-backend=valkey --cache-backend-valkey-server=valkey --cache-backend-valkey-db=0 \
+  --page-cache=valkey --page-cache-valkey-server=valkey --page-cache-valkey-db=1 \
+  --session-save=valkey --session-save-valkey-host=valkey --session-save-valkey-log-level=4 --session-save-valkey-db=2 \
   --amqp-host=rabbitmq --amqp-port=5672 --amqp-user=guest --amqp-password=guest \
   --backend-frontname=admin
 
